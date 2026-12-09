@@ -14,7 +14,7 @@ class SaleOrderLine(models.Model):
     _inherit = "sale.order.line"
     _description = "Sales Order Line"
 
-    website_description = fields.Html('Line Description', sanitize=False, translate=html_translate)
+    website_description = fields.Html('Line Description', sanitize_tags=False, sanitize_attributes=False, translate=html_translate)
     option_line_id = fields.One2many('sale.order.option', 'line_id', 'Optional Products Lines')
 
     # Take the description on the order template if the product is present in it
