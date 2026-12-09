@@ -26,7 +26,13 @@ _logger = logging.getLogger(__name__)
 # HTML Sanitizer
 #----------------------------------------------------------
 
-tags_to_kill = ["script", "head", "meta", "title", "link", "style", "frame", "iframe", "base", "object", "embed"]
+tags_to_kill = ["script", "head", "meta", "title", "link", "style", "frame", "iframe", "base", "object", "embed",
+                # SVG SMIL animation elements can rewrite a previously-safe href/xlink:href
+                # (e.g. "#") to a javascript: URI at runtime, smuggling script execution past
+                # the sanitizer (GHSA-5gvf-7wqf-r4cv). Always kill them, independently of
+                # sanitize_tags/sanitize_attributes. 'animateMotion'/'animateTransform' are
+                # intentionally NOT included: per the SMIL spec they cannot target href.
+                "set", "animate"]
 tags_to_remove = ['html', 'body']
 
 # allow new semantic HTML5 tags
@@ -52,6 +58,12 @@ safe_attrs = clean.defs.safe_attrs | frozenset(
      'data-oe-model', 'data-oe-id', 'data-oe-field', 'data-oe-type', 'data-oe-expression', 'data-oe-translation-id', 'data-oe-nodeid',
      'data-publish', 'data-id', 'data-res_id', 'data-interval', 'data-member_id', 'data-scroll-background-ratio', 'data-view-id',
      ])
+
+# Older versions of lxml do not list 'xlink:href' in defs.link_attrs, so a
+# "javascript:" URI placed there is never neutralized by the cleaner's link
+# rewriting/scheme checks (GHSA-4jhm-jv67-739f). Force it in explicitly,
+# regardless of the lxml version in use.
+clean.defs.link_attrs |= {'xlink:href'}
 
 
 class _Cleaner(clean.Cleaner):
@@ -207,16 +219,21 @@ def html_sanitize(src, silent=True, sanitize_tags=True, sanitize_attributes=Fals
         'comments': False,
         'processing_instructions': False
     }
+    # tags_to_kill (notably the SVG 'set'/'animate' smuggling vectors, see
+    # GHSA-5gvf-7wqf-r4cv) must be removed unconditionally, even when
+    # sanitize_tags is False (permissive mode). Previously this was only
+    # wired in when sanitize_tags was True, so permissive mode never killed
+    # these tags at all.
+    if etree.LXML_VERSION >= (2, 3, 1):
+        # kill_tags attribute has been added in version 2.3.1
+        kwargs.update({
+            'kill_tags': tags_to_kill,
+            'remove_tags': tags_to_remove,
+        })
+    else:
+        kwargs['remove_tags'] = tags_to_kill + tags_to_remove
     if sanitize_tags:
         kwargs['allow_tags'] = allowed_tags
-        if etree.LXML_VERSION >= (2, 3, 1):
-            # kill_tags attribute has been added in version 2.3.1
-            kwargs.update({
-                'kill_tags': tags_to_kill,
-                'remove_tags': tags_to_remove,
-            })
-        else:
-            kwargs['remove_tags'] = tags_to_kill + tags_to_remove
 
     if sanitize_attributes and etree.LXML_VERSION >= (3, 1, 0):  # lxml < 3.1.0 does not allow to specify safe_attrs. We keep all attributes in order to keep "style"
         if strip_classes:
