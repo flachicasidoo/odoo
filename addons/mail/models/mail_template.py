@@ -12,8 +12,8 @@ import functools
 import lxml
 from werkzeug import urls
 
-from odoo import _, api, fields, models, tools
-from odoo.exceptions import UserError
+from odoo import _, api, fields, models, tools, SUPERUSER_ID
+from odoo.exceptions import AccessError, UserError
 from odoo.tools import pycompat
 
 _logger = logging.getLogger(__name__)
@@ -132,6 +132,27 @@ class MailTemplate(models.Model):
         if res.get('model'):
             res['model_id'] = self.env['ir.model']._get(res.pop('model')).id
         return res
+
+    @api.model
+    def _is_template_editor(self):
+        """ Mail templates hold raw HTML (body_html is not sanitized, it is a
+        Jinja template) and Jinja code: only administrators and members of
+        the Mail Template Editor group may modify them. The group check is
+        skipped while the group does not exist yet (module not updated). """
+        if self._uid == SUPERUSER_ID or self.env.user.has_group('base.group_system'):
+            return True
+        group = self.env.ref('mail.group_mail_template_editor', raise_if_not_found=False)
+        return bool(group) and self.env.user.has_group('mail.group_mail_template_editor')
+
+    @api.model
+    def check_access_rights(self, operation, raise_exception=True):
+        # Also covers translations of body_html, written through
+        # ir.translation, which checks the access rights of the model.
+        if self._name == 'mail.template' and operation != 'read' and not self._is_template_editor():
+            if raise_exception:
+                raise AccessError(_('Only administrators and members of the "Mail Template Editor" group can modify mail templates.'))
+            return False
+        return super(MailTemplate, self).check_access_rights(operation, raise_exception=raise_exception)
 
     name = fields.Char('Name')
     model_id = fields.Many2one('ir.model', 'Applies to', help="The type of document this template can be used with")

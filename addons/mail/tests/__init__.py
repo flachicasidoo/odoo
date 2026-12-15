@@ -8,6 +8,7 @@ from . import test_mail_gateway
 from . import test_message_read
 from . import test_message_track
 from . import test_mail_template
+from . import test_mail_template_access
 from . import test_invite
 from . import test_ir_actions
 from . import test_update_notification
