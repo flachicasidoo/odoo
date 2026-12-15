@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+
+        <!-- Mail templates hold raw HTML and Jinja code: only administrators
+             and members of this group may modify them. -->
+        <record id="group_mail_template_editor" model="res.groups">
+            <field name="name">Mail Template Editor</field>
+            <field name="category_id" ref="base.module_category_hidden"/>
+        </record>
+
+        <record id="base.group_system" model="res.groups">
+            <field name="implied_ids" eval="[(4, ref('mail.group_mail_template_editor'))]"/>
+        </record>
+
+    </data>
+</odoo>

@@ -26,6 +26,7 @@
         'data/mail_shortcode_data.xml',
         'data/mail_activity_data.xml',
         'security/mail_security.xml',
+        'security/mail_template_security.xml',
         'security/ir.model.access.csv',
         'views/mail_alias_views.xml',
         'views/res_users_views.xml',
