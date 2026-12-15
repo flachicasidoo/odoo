@@ -62,8 +62,11 @@ safe_attrs = clean.defs.safe_attrs | frozenset(
 # Older versions of lxml do not list 'xlink:href' in defs.link_attrs, so a
 # "javascript:" URI placed there is never neutralized by the cleaner's link
 # rewriting/scheme checks (GHSA-4jhm-jv67-739f). Force it in explicitly,
-# regardless of the lxml version in use.
-clean.defs.link_attrs |= {'xlink:href'}
+# regardless of the lxml version in use. Patch lxml.html.defs directly: with
+# lxml >= 5.2 the cleaner lives in the separate lxml_html_clean package and
+# lxml.html.clean may not expose a 'defs' attribute.
+from lxml.html import defs as _lxml_defs
+_lxml_defs.link_attrs = _lxml_defs.link_attrs | frozenset(['xlink:href'])
 
 
 class _Cleaner(clean.Cleaner):
